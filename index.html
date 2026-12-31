@@ -77,8 +77,10 @@ c("Self-Repair","Max: 1","All towers and Main Base heal to full HP every wave")]
 {key:"tower",title:"Best to Worst Downfall Towers",short:"Towers",color:"#ffbf47",cards:[
 c("Blackhole","500 HP","Pulls in and instantly kills 1 unit within 25 range every 10s"),
 c("Celestial Bastion","1K HP","Protects towers and Main Base within 25 range"),
+c("Divine Cross","750 HP","Gives all towers and Main Base +3 Shields and levels up 3 random towers each wave"),
 c("Final Pulse","250 HP","Instantly kills all units within 20 range when destroyed"),
 c("Heartroot","750 HP","Heals all towers and Main Base by 1% HP/sec"),
+c("Shattered Recall","250 HP","When destroyed, revives 3 random towers and sends all units back along the path"),
 c("The Watcher","500 HP","Instantly kills non-Boss units for 10s while eye is open"),
 c("Unknown Broadcast","500 HP","Locks a random unit slot each wave")]},
 {key:"curse",title:"Best to Worst Curses",short:"Curses",color:"#a98bff",toggle:"Include Title/RNG Curses (Fate, Hopeless, Indecisive)",cards:[
@@ -102,8 +104,10 @@ const KEY="rtd-rank-v1";
 function load(){
   const d={order:{down:alpha(LISTS[0]),tower:alpha(LISTS[1]),curse:alpha(LISTS[2])},extra:{curse:false}};
   try{const s=JSON.parse(localStorage.getItem(KEY));
-    LISTS.forEach(l=>{let o=s&&s.order&&s.order[l.key];if(Array.isArray(o))o=o.filter(id=>l.cards.some(x=>x.id===id));
-      if(Array.isArray(o)&&o.length===l.cards.length&&alpha(l).every(id=>o.includes(id)))d.order[l.key]=o;
+    LISTS.forEach(l=>{const saved=s&&s.order&&s.order[l.key],all=alpha(l);
+      if(Array.isArray(saved)){const o=[...new Set(saved.filter(id=>all.includes(id)))];
+        const untouched=o.join()===all.filter(id=>o.includes(id)).join();
+        if(!untouched)d.order[l.key]=o.concat(all.filter(id=>!o.includes(id)));}
       d.extra[l.key]=!!(s&&s.extra&&s.extra[l.key]);});
   }catch(e){}
   return d;
