@@ -47,6 +47,17 @@ li.drag{border-color:var(--c);background:color-mix(in srgb,var(--c) 20%,var(--ca
 .arrows{display:flex;flex-direction:column;gap:4px;flex:none}
 .arrows button{padding:0;width:34px;height:28px}
 .ends{display:flex;justify-content:space-between;color:var(--mute);font-size:12px;padding:8px 14px 0}
+.meta{background:#ffbf47;border-color:#ffbf47;color:#15101c}
+.saves{background:var(--panel);border-radius:12px;padding:12px;margin-bottom:12px}
+.saves summary{font:700 15px var(--display);cursor:pointer}
+.saves[open] summary{margin-bottom:10px}
+.saves form{margin:0}
+input[type=text]{flex:1;min-width:0;max-width:320px;font:16px var(--body);color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.saved{display:flex;gap:8px;align-items:center;margin-top:8px}
+.saved span{flex:1;min-width:0;overflow-wrap:anywhere}
+.shade{position:fixed;inset:0;background:rgba(0,0,0,.65);display:grid;place-items:center;padding:16px;z-index:20}
+.dialog{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;max-width:380px}
+.dialog .bar{justify-content:flex-end;margin:0}
 .preview{margin-top:16px}
 .preview img{display:block;max-width:100%;border-radius:8px;margin-top:8px}
 @media (min-width:961px){.head{min-height:104px}}
@@ -100,7 +111,12 @@ c("Indecisive","Max: 1","Removes control over Curse votes",1)]}];
 const BY={};LISTS.forEach(l=>l.cards.forEach(x=>BY[x.id]=x));
 const alpha=l=>l.cards.map(x=>x.id).sort((a,b)=>a.localeCompare(b));
 const rankColor=(i,n)=>`hsl(${Math.round(130*(1-(n>1?i/(n-1):0)))} 75% 55%)`;
-const KEY="rtd-rank-v1";
+const KEY="rtd-rank-v1",SAVES="rtd-saves-v1",MAXSAVES=10;
+const META={down:["Bulwark","Abomination","Resistance","Revenge","Energy Leak","Self-Repair","Inflation","Restraint","Impatience","Overcharged"],
+tower:["Blackhole","Celestial Bastion","Divine Cross","Shattered Recall","Final Pulse","Unknown Broadcast","Heartroot","The Watcher"],
+curse:["Wounded","Wrath","Reinforced","Mutation","Undead","Sluggish","Hesitation","Shortage","Exhaustion","Sturdy"]};
+const full=(l,o)=>{const all=alpha(l),k=[...new Set((o||[]).filter(id=>all.includes(id)))];return k.concat(all.filter(id=>!k.includes(id)));};
+function loadSaves(){try{const a=JSON.parse(localStorage.getItem(SAVES));return Array.isArray(a)?a.filter(x=>x&&x.order).slice(0,MAXSAVES):[]}catch(e){return[]}}
 function load(){
   const d={order:{down:alpha(LISTS[0]),tower:alpha(LISTS[1]),curse:alpha(LISTS[2])},extra:{curse:false}};
   try{const s=JSON.parse(localStorage.getItem(KEY));
@@ -152,6 +168,7 @@ function App(){
   const [st,setSt]=useState(load),[tab,setTab]=useState("down"),[msg,setMsg]=useState(""),[undo,setUndo]=useState(null),
     [drag,setDrag]=useState(null),[img,setImg]=useState(null),[text,setText]=useState(null);
   const focus=useRef(null),dl=useRef(null);
+  const [saves,setSaves]=useState(loadSaves),[name,setName]=useState(""),[ask,setAsk]=useState(null);
   useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}},[st]);
   useEffect(()=>{if(window.claude&&claude.use)claude.use("downloads").then(d=>dl.current=d).catch(()=>{})},[]);
   useEffect(()=>{const f=focus.current;if(!f)return;focus.current=null;
@@ -182,6 +199,16 @@ function App(){
     setUndo(prev);setImg(null);setText(null);setMsg(label);
   }
   const shuffle=l=>{const a=alpha(l);for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+  const storeSaves=a=>{setSaves(a);try{localStorage.setItem(SAVES,JSON.stringify(a));return true}catch(e){return false}};
+  const apply=(order,extra,label)=>{rearrange(l=>full(l,order[l.key]),label);if(extra)setSt(s=>({...s,extra:{...s.extra,...extra}}));setAsk(null);};
+  function saveList(e){
+    e.preventDefault();
+    if(saves.length>=MAXSAVES){setMsg("You have 10 saves. Delete one to save another.");return;}
+    let n=1;while(saves.some(x=>x.name==="List "+n))n++;
+    const title=name.trim()||"List "+n;
+    const ok=storeSaves([...saves,{id:Date.now(),name:title,order:st.order,extra:st.extra}]);
+    setName("");setMsg(ok?'Saved "'+title+'".':"This browser is blocking storage, so the save will be lost when you close the page.");
+  }
   async function copy(){
     const t=textRanking(st);
     try{await navigator.clipboard.writeText(t);setText(null);setMsg("Copied all three lists.")}
@@ -195,6 +222,7 @@ function App(){
       try{const blob=await new Promise(r=>cv.toBlob(r,"image/png"));
         await dl.current.save({filename:"rtd-endless-ranking.png",data:blob});setImg(null);setMsg("Image saved.");return;}catch(e){}
     }
+    if(!window.claude){const a=document.createElement("a");a.href=url;a.download="rtd-endless-ranking.png";document.body.appendChild(a);a.click();a.remove();setImg(null);setMsg("Image downloaded. Check your Downloads folder.");return;}
     setImg(url);setMsg("Preview is below. Press and hold (or right-click) to save it.");
   }
   return h("main",{className:"wrap"},
@@ -205,8 +233,22 @@ function App(){
       h("button",{onClick:()=>rearrange(shuffle,"Shuffled all three lists.")},"Shuffle Order"),
       h("button",{onClick:copy},"Copy Text Ranking"),
       h("button",{onClick:exportPng},"Export Image (PNG)"),
+      h("button",{className:"meta",onClick:()=>setAsk({title:"Apply the Meta list?",text:"This will reset your current list and replace it with the Meta order. Save your list first if you want to keep it.",yes:"Apply Meta",run:()=>apply(META,null,"Meta order applied.")})},"Meta"),
       undo&&h("button",{onClick:()=>{setSt(s=>({...s,order:undo}));setUndo(null);setMsg("Restored your previous order.")}},"Undo")),
     h("p",{className:"status",role:"status"},msg),
+    h("details",{className:"saves"},
+      h("summary",null,"Save list and saved lists ("+saves.length+"/"+MAXSAVES+")"),
+      h("form",{className:"bar",onSubmit:saveList},
+        h("input",{id:"save-name",type:"text",maxLength:30,placeholder:"Name (optional)","aria-label":"List name",value:name,onChange:e=>setName(e.target.value)}),
+        h("button",{type:"submit",disabled:saves.length>=MAXSAVES},"Save List")),
+      saves.map(x=>h("div",{className:"saved",key:x.id},
+        h("span",null,x.name),
+        h("button",{onClick:()=>setAsk({title:'Load "'+x.name+'"?',text:"This will replace your current list.",yes:"Load",run:()=>apply(x.order,x.extra,'Loaded "'+x.name+'".')})},"Load"),
+        h("button",{onClick:()=>setAsk({title:'Delete "'+x.name+'"?',text:"This cannot be undone.",yes:"Delete",run:()=>{storeSaves(saves.filter(y=>y.id!==x.id));setAsk(null);setMsg('Deleted "'+x.name+'".')}})},"Delete")))),
+    ask&&h("div",{className:"shade",onClick:e=>{if(e.target===e.currentTarget)setAsk(null)},onKeyDown:e=>{if(e.key==="Escape")setAsk(null)}},
+      h("div",{className:"dialog",role:"alertdialog","aria-modal":true,"aria-label":ask.title},
+        h("h2",null,"⚠️ "+ask.title),h("p",null,ask.text),
+        h("div",{className:"bar"},h("button",{autoFocus:true,onClick:()=>setAsk(null)},"Cancel"),h("button",{className:"meta",onClick:ask.run},ask.yes)))),
     h("div",{className:"tabs"},LISTS.map(l=>h("button",{key:l.key,style:{"--c":l.color},"aria-pressed":tab===l.key,onClick:()=>setTab(l.key)},l.short))),
     h("div",{className:"boards"},LISTS.map(l=>{const v=visible(st,l);
       return h("section",{key:l.key,className:"board"+(tab===l.key?"":" off"),style:{"--c":l.color}},
