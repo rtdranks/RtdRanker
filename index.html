@@ -113,8 +113,8 @@ const alpha=l=>l.cards.map(x=>x.id).sort((a,b)=>a.localeCompare(b));
 const rankColor=(i,n)=>`hsl(${Math.round(130*(1-(n>1?i/(n-1):0)))} 75% 55%)`;
 const KEY="rtd-rank-v1",SAVES="rtd-saves-v1",MAXSAVES=10;
 const META={down:["Bulwark","Abomination","Resistance","Revenge","Energy Leak","Self-Repair","Inflation","Restraint","Impatience","Overcharged"],
-tower:["Blackhole","Celestial Bastion","Divine Cross","Shattered Recall","Final Pulse","Unknown Broadcast","Heartroot","The Watcher"],
-curse:["Wounded","Wrath","Reinforced","Mutation","Undead","Sluggish","Hesitation","Shortage","Exhaustion","Sturdy"]};
+tower:["Celestial Bastion","Shattered Recall","Blackhole","Divine Cross","Heartroot","Unknown Broadcast","The Watcher","Final Pulse"],
+curse:["Wrath","Reinforced","Wounded","Undead","Mutation","Sluggish","Shortage","Hesitation","Exhaustion","Sturdy"]};
 const full=(l,o)=>{const all=alpha(l),k=[...new Set((o||[]).filter(id=>all.includes(id)))];return k.concat(all.filter(id=>!k.includes(id)));};
 function loadSaves(){try{const a=JSON.parse(localStorage.getItem(SAVES));return Array.isArray(a)?a.filter(x=>x&&x.order).slice(0,MAXSAVES):[]}catch(e){return[]}}
 function load(){
